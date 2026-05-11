@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Auto Finance & Insurance Calculator</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0; padding: 0;
+    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+    min-height: 100vh; color: #222;
+  }
+  header {
+    background: rgba(0,0,0,0.3); color: white;
+    padding: 20px; text-align: center;
+  }
+  header h1 { margin: 0; font-size: 28px; }
+  header p { margin: 6px 0 0; opacity: 0.85; }
+  .container { max-width: 1100px; margin: 20px auto; padding: 0 16px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 0; }
+  .tab-btn {
+    flex: 1; padding: 14px 18px; border: none; cursor: pointer;
+    background: rgba(255,255,255,0.6); font-size: 16px; font-weight: 600;
+    border-radius: 10px 10px 0 0; color: #1e3c72;
+    transition: all 0.2s;
+  }
+  .tab-btn.active { background: white; color: #1e3c72; }
+  .tab-btn:hover:not(.active) { background: rgba(255,255,255,0.8); }
+  .panel {
+    background: white; border-radius: 0 12px 12px 12px;
+    padding: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    display: none;
+  }
+  .panel.active { display: block; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .form-group { margin-bottom: 16px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; color: #333; font-size: 14px; }
+  select, input[type="number"], input[type="range"] {
+    width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px;
+    font-size: 15px; background: white;
+  }
+  input[type="range"] { padding: 0; }
+  .toggle-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  .toggle-btn {
+    flex: 1; min-width: 80px; padding: 10px; border: 2px solid #ccc;
+    background: white; border-radius: 6px; cursor: pointer; font-weight: 600;
+    font-size: 14px; transition: all 0.15s;
+  }
+  .toggle-btn.selected {
+    background: #1e3c72; color: white; border-color: #1e3c72;
+  }
+  .result-box {
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    color: white; padding: 20px; border-radius: 10px; margin-bottom: 16px;
+  }
+  .result-big { font-size: 36px; font-weight: 700; margin: 4px 0; }
+  .result-label { font-size: 13px; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.5px; }
+  .summary-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.2); font-size: 14px; }
+  .summary-row:last-child { border: none; }
+  .range-display { display: inline-block; background: #eee; padding: 2px 10px; border-radius: 12px; font-weight: 600; margin-left: 8px; }
+  .chart-wrap { margin-top: 24px; padding: 16px; background: #fafafa; border-radius: 8px; }
+  h2 { color: #1e3c72; margin-top: 0; }
+  .info { font-size: 12px; color: #666; margin-top: 4px; }
+  footer { text-align: center; color: rgba(255,255,255,0.7); padding: 20px; font-size: 13px; }
+  footer a { color: white; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Auto Finance &amp; Insurance Calculator</h1>
+  <p>Estimate monthly loan payments and insurance premiums for any vehicle.</p>
+</header>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="loan">Loan Calculator</button>
+    <button class="tab-btn" data-tab="insurance">Insurance Calculator</button>
+  </div>
+
+  <!-- LOAN PANEL -->
+  <div class="panel active" id="panel-loan">
+    <div class="grid">
+      <div>
+        <h2>Vehicle & Loan Details</h2>
+
+        <div class="form-group">
+          <label>Vehicle Make</label>
+          <select id="loan-make"></select>
+        </div>
+
+        <div class="form-group">
+          <label>Vehicle Model</label>
+          <select id="loan-model"></select>
+          <div class="info" id="loan-price-info"></div>
+        </div>
+
+        <div class="form-group">
+          <label>Condition</label>
+          <div class="toggle-group" id="loan-condition">
+            <button class="toggle-btn selected" data-value="new">New</button>
+            <button class="toggle-btn" data-value="used">Used</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Credit Score Tier</label>
+          <div class="toggle-group" id="loan-credit">
+            <button class="toggle-btn" data-value="poor">Poor (300-579)</button>
+            <button class="toggle-btn" data-value="fair">Fair (580-669)</button>
+            <button class="toggle-btn selected" data-value="good">Good (670-739)</button>
+            <button class="toggle-btn" data-value="vgood">Very Good (740-799)</button>
+            <button class="toggle-btn" data-value="excellent">Excellent (800+)</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Down Payment ($) <span class="range-display" id="loan-down-val">$2,000</span></label>
+          <input type="range" id="loan-down" min="0" max="20000" step="500" value="2000" />
+        </div>
+
+        <div class="form-group">
+          <label>Loan Term <span class="range-display" id="loan-term-val">60 months</span></label>
+          <input type="range" id="loan-term" min="24" max="84" step="12" value="60" />
+        </div>
+      </div>
+
+      <div>
+        <h2>Results</h2>
+        <div class="result-box">
+          <div class="result-label">Estimated Monthly Payment</div>
+          <div class="result-big" id="loan-monthly">$0</div>
+          <div class="summary-row"><span>Vehicle Price</span><span id="loan-price">$0</span></div>
+          <div class="summary-row"><span>Loan Amount</span><span id="loan-amount">$0</span></div>
+          <div class="summary-row"><span>Interest Rate (APR)</span><span id="loan-apr">0%</span></div>
+          <div class="summary-row"><span>Total Interest Paid</span><span id="loan-total-interest">$0</span></div>
+          <div class="summary-row"><span>Total Cost</span><span id="loan-total-cost">$0</span></div>
+        </div>
+
+        <div class="chart-wrap">
+          <h3 style="margin-top:0;color:#1e3c72;">Interest Paid Over Time</h3>
+          <canvas id="loan-chart" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSURANCE PANEL -->
+  <div class="panel" id="panel-insurance">
+    <div class="grid">
+      <div>
+        <h2>Driver & Vehicle Profile</h2>
+
+        <div class="form-group">
+          <label>Vehicle Make</label>
+          <select id="ins-make"></select>
+        </div>
+
+        <div class="form-group">
+          <label>Vehicle Model</label>
+          <select id="ins-model"></select>
+        </div>
+
+        <div class="form-group">
+          <label>Age <span class="range-display" id="ins-age-val">30</span></label>
+          <input type="range" id="ins-age" min="16" max="85" value="30" />
+        </div>
+
+        <div class="form-group">
+          <label>Gender</label>
+          <div class="toggle-group" id="ins-gender">
+            <button class="toggle-btn selected" data-value="male">Male</button>
+            <button class="toggle-btn" data-value="female">Female</button>
+            <button class="toggle-btn" data-value="other">Other</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Credit Score Tier</label>
+          <div class="toggle-group" id="ins-credit">
+            <button class="toggle-btn" data-value="poor">Poor</button>
+            <button class="toggle-btn" data-value="fair">Fair</button>
+            <button class="toggle-btn selected" data-value="good">Good</button>
+            <button class="toggle-btn" data-value="vgood">Very Good</button>
+            <button class="toggle-btn" data-value="excellent">Excellent</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Driving History</label>
+          <div class="toggle-group" id="ins-history">
+            <button class="toggle-btn selected" data-value="clean">Clean</button>
+            <button class="toggle-btn" data-value="minor">1 Minor Violation</button>
+            <button class="toggle-btn" data-value="accident">At-Fault Accident</button>
+            <button class="toggle-btn" data-value="major">Major (DUI/Reckless)</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Coverage Type</label>
+          <div class="toggle-group" id="ins-coverage">
+            <button class="toggle-btn selected" data-value="full">Full Coverage</button>
+            <button class="toggle-btn" data-value="liability">Liability Only</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h2>Estimated Premium</h2>
+        <div class="result-box">
+          <div class="result-label">Monthly Premium</div>
+          <div class="result-big" id="ins-monthly">$0</div>
+          <div class="summary-row"><span>Annual Premium</span><span id="ins-annual">$0</span></div>
+          <div class="summary-row"><span>6-Month Premium</span><span id="ins-semi">$0</span></div>
+          <div class="summary-row"><span>Vehicle Risk Factor</span><span id="ins-vrisk">1.0x</span></div>
+          <div class="summary-row"><span>Driver Risk Factor</span><span id="ins-drisk">1.0x</span></div>
+        </div>
+
+        <div class="chart-wrap">
+          <h3 style="margin-top:0;color:#1e3c72;">Premium Breakdown by Factor</h3>
+          <canvas id="ins-chart" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <p>Educational tool only. Estimates do not represent actual loan or insurance offers.</p>
+</footer>
+
+<script>
+/* =========================================================================
+   VEHICLE DATABASE (100+ models)
+   price = base MSRP in USD (used for loan calc; insurance scales off this too)
+   vrisk = vehicle risk factor for insurance (1.0 = average sedan)
+   ========================================================================= */
+const VEHICLES = {
+  "Toyota": [
+    {model:"Camry",price:28000,vrisk:0.95},
+    {model:"Corolla",price:22000,vrisk:0.90},
+    {model:"RAV4",price:30000,vrisk:0.95},
+    {model:"Highlander",price:39000,vrisk:1.00},
+    {model:"Tacoma",price:32000,vrisk:1.05},
+    {model:"Tundra",price:42000,vrisk:1.10},
+    {model:"4Runner",price:40000,vrisk:1.05},
+    {model:"Prius",price:28000,vrisk:0.90},
+    {model:"Sienna",price:38000,vrisk:0.95},
+    {model:"Sequoia",price:60000,vrisk:1.15},
+    {model:"GR86",price:31000,vrisk:1.40},
+    {model:"Supra",price:55000,vrisk:1.60}
+  ],
+  "Honda": [
+    {model:"Civic",price:24000,vrisk:0.95},
+    {model:"Accord",price:28000,vrisk:0.95},
+    {model:"CR-V",price:30000,vrisk:0.95},
+    {model:"Pilot",price:40000,vrisk:1.00},
+    {model:"Odyssey",price:38000,vrisk:0.95},
+    {model:"HR-V",price:25000,vrisk:0.95},
+    {model:"Passport",price:42000,vrisk:1.05},
+    {model:"Ridgeline",price:40000,vrisk:1.05},
+    {model:"Civic Type R",price:44000,vrisk:1.55}
+  ],
+  "Ford": [
+    {model:"F-150",price:38000,vrisk:1.10},
+    {model:"F-250",price:48000,vrisk:1.15},
+    {model:"Mustang",price:32000,vrisk:1.45},
+    {model:"Mustang GT",price:42000,vrisk:1.65},
+    {model:"Explorer",price:38000,vrisk:1.05},
+    {model:"Escape",price:28000,vrisk:0.95},
+    {model:"Edge",price:36000,vrisk:1.00},
+    {model:"Bronco",price:38000,vrisk:1.10},
+    {model:"Ranger",price:30000,vrisk:1.05},
+    {model:"Maverick",price:24000,vrisk:1.00},
+    {model:"Expedition",price:55000,vrisk:1.15}
+  ],
+  "Chevrolet": [
+    {model:"Silverado 1500",price:36000,vrisk:1.10},
+    {model:"Silverado 2500",price:46000,vrisk:1.15},
+    {model:"Equinox",price:27000,vrisk:0.95},
+    {model:"Tahoe",price:55000,vrisk:1.10},
+    {model:"Suburban",price:58000,vrisk:1.10},
+    {model:"Malibu",price:26000,vrisk:0.95},
+    {model:"Camaro",price:30000,vrisk:1.50},
+    {model:"Corvette",price:68000,vrisk:1.95},
+    {model:"Traverse",price:36000,vrisk:1.00},
+    {model:"Colorado",price:30000,vrisk:1.05},
+    {model:"Blazer",price:35000,vrisk:1.00},
+    {model:"Trax",price:21000,vrisk:0.95}
+  ],
+  "Nissan": [
+    {model:"Altima",price:26000,vrisk:0.95},
+    {model:"Sentra",price:21000,vrisk:0.95},
+    {model:"Rogue",price:28000,vrisk:0.95},
+    {model:"Murano",price:35000,vrisk:1.00},
+    {model:"Pathfinder",price:36000,vrisk:1.00},
+    {model:"Frontier",price:30000,vrisk:1.05},
+    {model:"Titan",price:42000,vrisk:1.10},
+    {model:"Maxima",price:38000,vrisk:1.10},
+    {model:"Kicks",price:22000,vrisk:0.95},
+    {model:"Versa",price:18000,vrisk:0.95},
+    {model:"Z",price:42000,vrisk:1.55}
+  ],
+  "Hyundai": [
+    {model:"Elantra",price:22000,vrisk:0.90},
+    {model:"Sonata",price:26000,vrisk:0.95},
+    {model:"Tucson",price:27000,vrisk:0.95},
+    {model:"Santa Fe",price:32000,vrisk:0.95},
+    {model:"Palisade",price:38000,vrisk:1.00},
+    {model:"Kona",price:24000,vrisk:0.95},
+    {model:"Venue",price:20000,vrisk:0.95},
+    {model:"Accent",price:18000,vrisk:0.90},
+    {model:"Ioniq 5",price:42000,vrisk:1.00}
+  ],
+  "Kia": [
+    {model:"Forte",price:21000,vrisk:0.90},
+    {model:"K5",price:25000,vrisk:0.95},
+    {model:"Sportage",price:27000,vrisk:0.95},
+    {model:"Sorento",price:32000,vrisk:0.95},
+    {model:"Telluride",price:37000,vrisk:1.00},
+    {model:"Soul",price:21000,vrisk:0.95},
+    {model:"Rio",price:18000,vrisk:0.90},
+    {model:"Carnival",price:34000,vrisk:0.95},
+    {model:"Stinger",price:38000,vrisk:1.45}
+  ],
+  "Mazda": [
+    {model:"Mazda3",price:23000,vrisk:0.95},
+    {model:"Mazda6",price:26000,vrisk:0.95},
+    {model:"CX-5",price:28000,vrisk:0.95},
+    {model:"CX-9",price:36000,vrisk:1.00},
+    {model:"CX-30",price:25000,vrisk:0.95},
+    {model:"CX-50",price:30000,vrisk:1.00},
+    {model:"MX-5 Miata",price:29000,vrisk:1.35}
+  ],
+  "Subaru": [
+    {model:"Outback",price:30000,vrisk:0.95},
+    {model:"Forester",price:28000,vrisk:0.95},
+    {model:"Crosstrek",price:25000,vrisk:0.95},
+    {model:"Impreza",price:22000,vrisk:0.95},
+    {model:"Legacy",price:26000,vrisk:0.95},
+    {model:"Ascent",price:35000,vrisk:1.00},
+    {model:"WRX",price:32000,vrisk:1.50},
+    {model:"BRZ",price:30000,vrisk:1.45}
+  ],
+  "Volkswagen": [
+    {model:"Jetta",price:22000,vrisk:0.95},
+    {model:"Passat",price:28000,vrisk:0.95},
+    {model:"Tiguan",price:28000,vrisk:0.95},
+    {model:"Atlas",price:36000,vrisk:1.00},
+    {model:"Golf GTI",price:32000,vrisk:1.30},
+    {model:"Taos",price:25000,vrisk:0.95},
+    {model:"ID.4",price:39000,vrisk:1.00}
+  ],
+  "Jeep": [
+    {model:"Wrangler",price:35000,vrisk:1.10},
+    {model:"Grand Cherokee",price:40000,vrisk:1.05},
+    {model:"Cherokee",price:32000,vrisk:1.00},
+    {model:"Compass",price:27000,vrisk:0.95},
+    {model:"Renegade",price:25000,vrisk:0.95},
+    {model:"Gladiator",price:38000,vrisk:1.10}
+  ],
+  "Ram": [
+    {model:"1500",price:38000,vrisk:1.10},
+    {model:"2500",price:50000,vrisk:1.15},
+    {model:"3500",price:55000,vrisk:1.15},
+    {model:"ProMaster",price:45000,vrisk:1.05}
+  ],
+  "GMC": [
+    {model:"Sierra 1500",price:40000,vrisk:1.10},
+    {model:"Yukon",price:58000,vrisk:1.10},
+    {model:"Acadia",price:36000,vrisk:1.00},
+    {model:"Terrain",price:28000,vrisk:0.95},
+    {model:"Canyon",price:32000,vrisk:1.05}
+  ],
+  "BMW": [
+    {model:"3 Series",price:45000,vrisk:1.20},
+    {model:"5 Series",price:55000,vrisk:1.25},
+    {model:"7 Series",price:90000,vrisk:1.30},
+    {model:"X3",price:48000,vrisk:1.15},
+    {model:"X5",price:65000,vrisk:1.20},
+    {model:"X7",price:80000,vrisk:1.25},
+    {model:"M3",price:75000,vrisk:1.75},
+    {model:"M5",price:110000,vrisk:1.85},
+    {model:"i4",price:55000,vrisk:1.20}
+  ],
+  "Mercedes-Benz": [
+    {model:"A-Class",price:35000,vrisk:1.15},
+    {model:"C-Class",price:45000,vrisk:1.20},
+    {model:"E-Class",price:60000,vrisk:1.25},
+    {model:"S-Class",price:115000,vrisk:1.35},
+    {model:"GLC",price:48000,vrisk:1.15},
+    {model:"GLE",price:62000,vrisk:1.20},
+    {model:"GLS",price:85000,vrisk:1.25},
+    {model:"AMG C63",price:85000,vrisk:1.80}
+  ],
+  "Audi": [
+    {model:"A3",price:36000,vrisk:1.15},
+    {model:"A4",price:42000,vrisk:1.20},
+    {model:"A6",price:58000,vrisk:1.25},
+    {model:"Q3",price:38000,vrisk:1.10},
+    {model:"Q5",price:48000,vrisk:1.15},
+    {model:"Q7",price:62000,vrisk:1.20},
+    {model:"Q8",price:75000,vrisk:1.25},
+    {model:"e-tron",price:72000,vrisk:1.20},
+    {model:"RS5",price:80000,vrisk:1.75}
+  ],
+  "Lexus": [
+    {model:"ES",price:42000,vrisk:1.05},
+    {model:"IS",price:40000,vrisk:1.10},
+    {model:"RX",price:50000,vrisk:1.05},
+    {model:"NX",price:42000,vrisk:1.05},
+    {model:"GX",price:60000,vrisk:1.10},
+    {model:"LX",price:90000,vrisk:1.20},
+    {model:"LS",price:78000,vrisk:1.20},
+    {model:"RC F",price:70000,vrisk:1.70}
+  ],
+  "Acura": [
+    {model:"Integra",price:32000,vrisk:1.10},
+    {model:"TLX",price:40000,vrisk:1.10},
+    {model:"MDX",price:50000,vrisk:1.05},
+    {model:"RDX",price:42000,vrisk:1.05}
+  ],
+  "Tesla": [
+    {model:"Model 3",price:42000,vrisk:1.15},
+    {model:"Model Y",price:48000,vrisk:1.15},
+    {model:"Model S",price:85000,vrisk:1.30},
+    {model:"Model X",price:95000,vrisk:1.30},
+    {model:"Cybertruck",price:80000,vrisk:1.35}
+  ],
+  "Dodge": [
+    {model:"Charger",price:33000,vrisk:1.45},
+    {model:"Charger SRT",price:55000,vrisk:1.85},
+    {model:"Challenger",price:32000,vrisk:1.45},
+    {model:"Durango",price:42000,vrisk:1.10},
+    {model:"Hornet",price:30000,vrisk:1.00}
+  ],
+  "Volvo": [
+    {model:"S60",price:42000,vrisk:1.10},
+    {model:"XC40",price:38000,vrisk:1.05},
+    {model:"XC60",price:46000,vrisk:1.05},
+    {model:"XC90",price:58000,vrisk:1.10}
+  ],
+  "Buick": [
+    {model:"Encore",price:25000,vrisk:0.95},
+    {model:"Envision",price:35000,vrisk:1.00},
+    {model:"Enclave",price:45000,vrisk:1.00}
+  ]
+};
+
+/* =========================================================================
+   STATE
+   ========================================================================= */
+const loanState = {
+  make: "Toyota", model: "Camry",
+  condition: "new", credit: "good",
+  down: 2000, term: 60
+};
+const insState = {
+  make: "Toyota", model: "Camry",
+  age: 30, gender: "male",
+  credit: "good", history: "clean", coverage: "full"
+};
+
+/* Credit -> APR mapping (new car APR baseline) */
+const CREDIT_APR = {
+  poor: 0.165, fair: 0.115, good: 0.075, vgood: 0.055, excellent: 0.045
+};
+/* Used adds a premium */
+const USED_APR_PREMIUM = 0.02;
+
+/* Insurance multipliers */
+const CREDIT_INS_MULT = {
+  poor: 1.55, fair: 1.25, good: 1.00, vgood: 0.88, excellent: 0.78
+};
+const HISTORY_MULT = {
+  clean: 1.00, minor: 1.20, accident: 1.45, major: 2.10
+};
+const COVERAGE_MULT = { full: 1.00, liability: 0.55 };
+
+/* =========================================================================
+   POPULATE DROPDOWNS
+   ========================================================================= */
+function populateMakes(selectEl) {
+  selectEl.innerHTML = "";
+  Object.keys(VEHICLES).sort().forEach(make => {
+    const opt = document.createElement("option");
+    opt.value = make; opt.textContent = make;
+    selectEl.appendChild(opt);
+  });
+}
+function populateModels(make, selectEl) {
+  selectEl.innerHTML = "";
+  (VEHICLES[make] || []).forEach(v => {
+    const opt = document.createElement("option");
+    opt.value = v.model; opt.textContent = v.model;
+    selectEl.appendChild(opt);
+  });
+}
+function getVehicle(make, model) {
+  return (VEHICLES[make] || []).find(v => v.model === model) || (VEHICLES[make] || [])[0];
+}
+
+const loanMakeEl  = document.getElementById("loan-make");
+const loanModelEl = document.getElementById("loan-model");
+const insMakeEl   = document.getElementById("ins-make");
+const insModelEl  = document.getElementById("ins-model");
+populateMakes(loanMakeEl);
+populateMakes(insMakeEl);
+loanMakeEl.value = "Toyota"; populateModels("Toyota", loanModelEl); loanModelEl.value = "Camry";
+insMakeEl.value  = "Toyota"; populateModels("Toyota", insModelEl);  insModelEl.value  = "Camry";
+
+/* =========================================================================
+   FORMAT HELPERS
+   ========================================================================= */
+const fmt = n => "$" + Math.round(n).toLocaleString();
+const fmtPct = p => (p * 100).toFixed(2) + "%";
+
+/* =========================================================================
+   LOAN CALCULATIONS
+   ========================================================================= */
+function getLoanPrice() {
+  const v = getVehicle(loanState.make, loanState.model);
+  if (!v) return 0;
+  return loanState.condition === "used" ? v.price * 0.65 : v.price;
+}
+function getLoanApr() {
+  let apr = CREDIT_APR[loanState.credit];
+  if (loanState.condition === "used") apr += USED_APR_PREMIUM;
+  return apr;
+}
+function amortize(principal, annualRate, months) {
+  const r = annualRate / 12;
+  if (r === 0) return { payment: principal / months, schedule: [] };
+  const payment = principal * (r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1);
+  let bal = principal;
+  const schedule = [];
+  for (let i = 1; i <= months; i++) {
+    const interest = bal * r;
+    const principalPaid = payment - interest;
+    bal -= principalPaid;
+    schedule.push({ month: i, interest, principal: principalPaid, balance: Math.max(0, bal) });
+  }
+  return { payment, schedule };
+}
+
+let loanChart = null;
+function renderLoan() {
+  const price = getLoanPrice();
+  const apr = getLoanApr();
+  const principal = Math.max(0, price - loanState.down);
+  const { payment, schedule } = amortize(principal, apr, loanState.term);
+  const totalInterest = schedule.reduce((s, r) => s + r.interest, 0);
+  const totalCost = price + totalInterest;
+
+  document.getElementById("loan-price").textContent = fmt(price);
+  document.getElementById("loan-price-info").textContent =
+    `Base MSRP: ${fmt(getVehicle(loanState.make, loanState.model).price)} · ${loanState.condition === "used" ? "Used (~65% of MSRP)" : "New"}`;
+  document.getElementById("loan-amount").textContent = fmt(principal);
+  document.getElementById("loan-apr").textContent = fmtPct(apr);
+  document.getElementById("loan-monthly").textContent = fmt(payment);
+  document.getElementById("loan-total-interest").textContent = fmt(totalInterest);
+  document.getElementById("loan-total-cost").textContent = fmt(totalCost);
+
+  // Cumulative interest chart
+  const labels = schedule.map(r => r.month);
+  let cum = 0;
+  const cumInt = schedule.map(r => (cum += r.interest));
+  const balances = schedule.map(r => r.balance);
+
+  if (loanChart) loanChart.destroy();
+  loanChart = new Chart(document.getElementById("loan-chart"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        { label: "Cumulative Interest Paid", data: cumInt, borderColor: "#e74c3c", backgroundColor: "rgba(231,76,60,0.15)", fill: true, tension: 0.2 },
+        { label: "Remaining Balance", data: balances, borderColor: "#1e3c72", backgroundColor: "rgba(30,60,114,0.1)", fill: true, tension: 0.2 }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: "bottom" } },
+      scales: {
+        x: { title: { display: true, text: "Month" } },
+        y: { title: { display: true, text: "USD" }, ticks: { callback: v => "$" + v.toLocaleString() } }
+      }
+    }
+  });
+}
+
+/* =========================================================================
+   INSURANCE CALCULATIONS
+   ========================================================================= */
+function ageMultiplier(age) {
+  if (age < 18) return 2.40;
+  if (age < 21) return 1.95;
+  if (age < 25) return 1.55;
+  if (age < 30) return 1.20;
+  if (age < 65) return 1.00;
+  if (age < 75) return 1.10;
+  return 1.30;
+}
+function genderMultiplier(age, gender) {
+  if (age < 25 && gender === "male") return 1.12;
+  if (age < 25 && gender === "female") return 0.96;
+  return 1.00;
+}
+
+let insChart = null;
+function renderInsurance() {
+  const v = getVehicle(insState.make, insState.model);
+  const vrisk = v.vrisk;
+  // Base annual premium scales with vehicle price (proxy for repair cost)
+  const base = 600 + v.price * 0.012;
+
+  const ageMult = ageMultiplier(insState.age);
+  const genMult = genderMultiplier(insState.age, insState.gender);
+  const credMult = CREDIT_INS_MULT[insState.credit];
+  const histMult = HISTORY_MULT[insState.history];
+  const covMult = COVERAGE_MULT[insState.coverage];
+
+  const driverRisk = ageMult * genMult * credMult * histMult;
+  const annual = base * vrisk * driverRisk * covMult;
+  const monthly = annual / 12;
+  const semi = annual / 2;
+
+  document.getElementById("ins-monthly").textContent = fmt(monthly);
+  document.getElementById("ins-annual").textContent = fmt(annual);
+  document.getElementById("ins-semi").textContent = fmt(semi);
+  document.getElementById("ins-vrisk").textContent = vrisk.toFixed(2) + "x";
+  document.getElementById("ins-drisk").textContent = driverRisk.toFixed(2) + "x";
+
+  // Breakdown: how much each factor contributes vs a "baseline" driver
+  const contribAge = base * vrisk * (ageMult - 1) * covMult;
+  const contribGender = base * vrisk * ageMult * (genMult - 1) * covMult;
+  const contribCredit = base * vrisk * ageMult * genMult * (credMult - 1) * covMult;
+  const contribHistory = base * vrisk * ageMult * genMult * credMult * (histMult - 1) * covMult;
+  const baseline = annual - (contribAge + contribGender + contribCredit + contribHistory);
+
+  if (insChart) insChart.destroy();
+  insChart = new Chart(document.getElementById("ins-chart"), {
+    type: "bar",
+    data: {
+      labels: ["Base (Vehicle + Coverage)", "Age", "Gender", "Credit", "Driving History"],
+      datasets: [{
+        label: "Annual $ contribution",
+        data: [baseline, contribAge, contribGender, contribCredit, contribHistory].map(n => Math.round(n)),
+        backgroundColor: ["#1e3c72", "#3498db", "#9b59b6", "#f39c12", "#e74c3c"]
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: { y: { ticks: { callback: v => "$" + v.toLocaleString() } } }
+    }
+  });
+}
+
+/* =========================================================================
+   EVENT WIRING
+   ========================================================================= */
+function wireToggleGroup(containerId, onChange) {
+  const el = document.getElementById(containerId);
+  el.addEventListener("click", e => {
+    const btn = e.target.closest(".toggle-btn");
+    if (!btn) return;
+    el.querySelectorAll(".toggle-btn").forEach(b => b.classList.remove("selected"));
+    btn.classList.add("selected");
+    onChange(btn.dataset.value);
+  });
+}
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(x => x.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    document.getElementById("panel-" + b.dataset.tab).classList.add("active");
+  });
+});
+
+// Loan inputs
+loanMakeEl.addEventListener("change", e => {
+  loanState.make = e.target.value;
+  populateModels(loanState.make, loanModelEl);
+  loanState.model = loanModelEl.value;
+  renderLoan();
+});
+loanModelEl.addEventListener("change", e => { loanState.model = e.target.value; renderLoan(); });
+wireToggleGroup("loan-condition", v => { loanState.condition = v; renderLoan(); });
+wireToggleGroup("loan-credit", v => { loanState.credit = v; renderLoan(); });
+document.getElementById("loan-down").addEventListener("input", e => {
+  loanState.down = +e.target.value;
+  document.getElementById("loan-down-val").textContent = fmt(loanState.down);
+  renderLoan();
+});
+document.getElementById("loan-term").addEventListener("input", e => {
+  loanState.term = +e.target.value;
+  document.getElementById("loan-term-val").textContent = loanState.term + " months";
+  renderLoan();
+});
+
+// Insurance inputs
+insMakeEl.addEventListener("change", e => {
+  insState.make = e.target.value;
+  populateModels(insState.make, insModelEl);
+  insState.model = insModelEl.value;
+  renderInsurance();
+});
+insModelEl.addEventListener("change", e => { insState.model = e.target.value; renderInsurance(); });
+document.getElementById("ins-age").addEventListener("input", e => {
+  insState.age = +e.target.value;
+  document.getElementById("ins-age-val").textContent = insState.age;
+  renderInsurance();
+});
+wireToggleGroup("ins-gender", v => { insState.gender = v; renderInsurance(); });
+wireToggleGroup("ins-credit", v => { insState.credit = v; renderInsurance(); });
+wireToggleGroup("ins-history", v => { insState.history = v; renderInsurance(); });
+wireToggleGroup("ins-coverage", v => { insState.coverage = v; renderInsurance(); });
+
+// Initial render
+renderLoan();
+renderInsurance();
+</script>
+</body>
+</html>
